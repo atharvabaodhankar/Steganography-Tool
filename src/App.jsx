@@ -4,6 +4,8 @@ import "./App.css";
 export default function App() {
   const [image, setImage] = useState(null);
   const [message, setMessage] = useState("");
+  const [password, setPassword] = useState("");
+  const [decodePassword, setDecodePassword] = useState("");
   const [decodedMessage, setDecodedMessage] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [notification, setNotification] = useState("");
@@ -14,6 +16,23 @@ export default function App() {
   const showNotification = (msg, type = "info") => {
     setNotification({ message: msg, type });
     setTimeout(() => setNotification(""), 3000);
+  };
+
+  // Simple encryption/decryption using XOR cipher
+  const encryptMessage = (text, key) => {
+    if (!key) return text;
+    let encrypted = "";
+    for (let i = 0; i < text.length; i++) {
+      const textChar = text.charCodeAt(i);
+      const keyChar = key.charCodeAt(i % key.length);
+      encrypted += String.fromCharCode(textChar ^ keyChar);
+    }
+    return encrypted;
+  };
+
+  const decryptMessage = (encryptedText, key) => {
+    // XOR decryption is the same as encryption
+    return encryptMessage(encryptedText, key);
   };
 
   // Handle image upload
@@ -30,6 +49,14 @@ export default function App() {
   const encodeMessage = async () => {
     if (!image || !message) {
       showNotification("Please upload an image and enter a message.", "error");
+      return;
+    }
+
+    if (!password) {
+      showNotification(
+        "Please enter a password to secure your message.",
+        "error"
+      );
       return;
     }
 
@@ -51,9 +78,12 @@ export default function App() {
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const data = imgData.data;
 
-      // Convert message to binary
+      // Encrypt the message with the password
+      const encryptedMessage = encryptMessage(message, password);
+
+      // Convert encrypted message to binary
       const binaryMessage =
-        message
+        encryptedMessage
           .split("")
           .map((char) => char.charCodeAt(0).toString(2).padStart(8, "0"))
           .join("") + "00000000"; // Null terminator
@@ -70,7 +100,10 @@ export default function App() {
       }
 
       ctx.putImageData(imgData, 0, 0);
-      showNotification("Message encoded successfully! 🎉", "success");
+      showNotification(
+        "Message encoded and encrypted successfully! 🎉",
+        "success"
+      );
       setIsProcessing(false);
     };
   };
@@ -79,6 +112,14 @@ export default function App() {
   const decodeMessage = async () => {
     if (!image) {
       showNotification("Please upload an image to decode.", "error");
+      return;
+    }
+
+    if (!decodePassword) {
+      showNotification(
+        "Please enter the password to decrypt the message.",
+        "error"
+      );
       return;
     }
 
@@ -113,15 +154,40 @@ export default function App() {
         chars.push(String.fromCharCode(parseInt(byte, 2)));
       }
 
-      const decoded = chars.join("");
-      setDecodedMessage(decoded);
-      setIsProcessing(false);
+      const encryptedMessage = chars.join("");
 
-      if (decoded) {
-        showNotification("Message decoded successfully! 🔓", "success");
-      } else {
+      if (!encryptedMessage) {
         showNotification("No hidden message found in this image.", "warning");
+        setIsProcessing(false);
+        return;
       }
+
+      // Decrypt the message with the provided password
+      try {
+        const decryptedMessage = decryptMessage(
+          encryptedMessage,
+          decodePassword
+        );
+
+        // Check if decryption was successful by looking for readable text
+        const isReadable = /^[\x20-\x7E\s]*$/.test(decryptedMessage);
+
+        if (isReadable && decryptedMessage.trim()) {
+          setDecodedMessage(decryptedMessage);
+          showNotification("Message decrypted successfully! 🔓", "success");
+        } else {
+          setDecodedMessage("");
+          showNotification("Incorrect password or corrupted message.", "error");
+        }
+      } catch (error) {
+        setDecodedMessage("");
+        showNotification(
+          "Failed to decrypt message. Check your password.",
+          "error"
+        );
+      }
+
+      setIsProcessing(false);
     };
   };
 
@@ -237,10 +303,44 @@ export default function App() {
                 {message.length} characters
               </div>
             </div>
+
+            {/* Password input for encoding */}
+            <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
+              <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                🔑 Encryption Password
+              </h3>
+              <input
+                type="password"
+                placeholder="Enter password to encrypt your message..."
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full p-4 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all duration-300"
+              />
+              <div className="mt-2 text-sm text-slate-400">
+                This password will be required to decrypt the message
+              </div>
+            </div>
           </div>
 
           {/* Right panel - Actions & Results */}
           <div className="space-y-6">
+            {/* Decode password input */}
+            <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
+              <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                🔓 Decryption Password
+              </h3>
+              <input
+                type="password"
+                placeholder="Enter password to decrypt hidden message..."
+                value={decodePassword}
+                onChange={(e) => setDecodePassword(e.target.value)}
+                className="w-full p-4 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all duration-300"
+              />
+              <div className="mt-2 text-sm text-slate-400">
+                Required to reveal hidden messages
+              </div>
+            </div>
+
             {/* Action buttons */}
             <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
               <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
@@ -314,9 +414,13 @@ export default function App() {
               </h3>
               <div className="space-y-3 text-sm text-slate-300">
                 <p>• Upload an image and enter your secret message</p>
-                <p>• Click "Encode" to hide the message in the image</p>
+                <p>• Set a strong password to encrypt your message</p>
+                <p>
+                  • Click "Encode" to hide the encrypted message in the image
+                </p>
                 <p>• Download the encoded image - it looks identical!</p>
-                <p>• Use "Decode" to reveal hidden messages from images</p>
+                <p>• To decode: upload the image, enter the correct password</p>
+                <p>• Without the password, the message remains secure! 🔒</p>
               </div>
             </div>
           </div>
