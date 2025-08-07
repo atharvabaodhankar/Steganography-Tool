@@ -2,7 +2,9 @@ import { useState, useRef } from "react";
 import "./App.css";
 
 export default function App() {
-  const [image, setImage] = useState(null);
+  const [activeTab, setActiveTab] = useState("encode");
+  const [encodeImage, setEncodeImage] = useState(null);
+  const [decodeImage, setDecodeImage] = useState(null);
   const [message, setMessage] = useState("");
   const [password, setPassword] = useState("");
   const [decodePassword, setDecodePassword] = useState("");
@@ -10,7 +12,8 @@ export default function App() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [notification, setNotification] = useState("");
   const canvasRef = useRef(null);
-  const fileInputRef = useRef(null);
+  const encodeFileInputRef = useRef(null);
+  const decodeFileInputRef = useRef(null);
 
   // Show notification
   const showNotification = (msg, type = "info") => {
@@ -35,19 +38,29 @@ export default function App() {
     return encryptMessage(encryptedText, key);
   };
 
-  // Handle image upload
-  const handleImageUpload = (e) => {
+  // Handle image upload for encoding
+  const handleEncodeImageUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (ev) => setImage(ev.target.result);
+      reader.onload = (ev) => setEncodeImage(ev.target.result);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Handle image upload for decoding
+  const handleDecodeImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => setDecodeImage(ev.target.result);
       reader.readAsDataURL(file);
     }
   };
 
   // Encode message into image
   const encodeMessage = async () => {
-    if (!image || !message) {
+    if (!encodeImage || !message) {
       showNotification("Please upload an image and enter a message.", "error");
       return;
     }
@@ -69,7 +82,7 @@ export default function App() {
     const ctx = canvas.getContext("2d");
 
     const img = new Image();
-    img.src = image;
+    img.src = encodeImage;
     img.onload = () => {
       canvas.width = img.width;
       canvas.height = img.height;
@@ -110,7 +123,7 @@ export default function App() {
 
   // Decode message from image
   const decodeMessage = async () => {
-    if (!image) {
+    if (!decodeImage) {
       showNotification("Please upload an image to decode.", "error");
       return;
     }
@@ -132,7 +145,7 @@ export default function App() {
     const ctx = canvas.getContext("2d");
 
     const img = new Image();
-    img.src = image;
+    img.src = decodeImage;
     img.onload = () => {
       canvas.width = img.width;
       canvas.height = img.height;
@@ -239,191 +252,265 @@ export default function App() {
           </p>
         </div>
 
-        {/* Main content area */}
-        <div className="w-full max-w-4xl grid lg:grid-cols-2 gap-8">
-          {/* Left panel - Upload & Controls */}
-          <div className="space-y-6">
-            {/* Image upload area */}
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6 hover:bg-white/10 transition-all duration-300">
-              <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                📸 Image Upload
-              </h3>
-
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-purple-400/50 rounded-xl p-8 text-center cursor-pointer hover:border-purple-400 hover:bg-purple-500/5 transition-all duration-300"
+        {/* Tab Navigation */}
+        <div className="w-full max-w-2xl mb-8">
+          <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-2">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setActiveTab("encode")}
+                className={`px-6 py-3 rounded-xl font-semibold transition-all duration-300 ${
+                  activeTab === "encode"
+                    ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg"
+                    : "text-slate-300 hover:text-white hover:bg-white/10"
+                }`}
               >
-                {image ? (
-                  <div className="space-y-4">
-                    <img
-                      src={image}
-                      alt="Uploaded"
-                      className="max-w-full max-h-48 mx-auto rounded-lg shadow-2xl"
-                    />
-                    <p className="text-sm text-slate-300">
-                      Click to change image
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="text-4xl">📁</div>
-                    <div>
-                      <p className="text-lg font-medium">
-                        Drop your image here
-                      </p>
-                      <p className="text-sm text-slate-400">
-                        or click to browse
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="hidden"
-              />
-            </div>
-
-            {/* Message input */}
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
-              <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                ✍️ Secret Message
-              </h3>
-              <textarea
-                placeholder="Enter your secret message here..."
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="w-full h-32 p-4 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent resize-none transition-all duration-300"
-              />
-              <div className="mt-2 text-sm text-slate-400">
-                {message.length} characters
-              </div>
-            </div>
-
-            {/* Password input for encoding */}
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
-              <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                🔑 Encryption Password
-              </h3>
-              <input
-                type="password"
-                placeholder="Enter password to encrypt your message..."
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full p-4 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all duration-300"
-              />
-              <div className="mt-2 text-sm text-slate-400">
-                This password will be required to decrypt the message
-              </div>
+                🔒 Hide Message
+              </button>
+              <button
+                onClick={() => setActiveTab("decode")}
+                className={`px-6 py-3 rounded-xl font-semibold transition-all duration-300 ${
+                  activeTab === "decode"
+                    ? "bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-lg"
+                    : "text-slate-300 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                🔓 Reveal Message
+              </button>
             </div>
           </div>
+        </div>
 
-          {/* Right panel - Actions & Results */}
-          <div className="space-y-6">
-            {/* Decode password input */}
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
-              <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                🔓 Decryption Password
-              </h3>
-              <input
-                type="password"
-                placeholder="Enter password to decrypt hidden message..."
-                value={decodePassword}
-                onChange={(e) => setDecodePassword(e.target.value)}
-                className="w-full p-4 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all duration-300"
-              />
-              <div className="mt-2 text-sm text-slate-400">
-                Required to reveal hidden messages
+        {/* Tab Content */}
+        <div className="w-full max-w-2xl">
+          {activeTab === "encode" ? (
+            /* ENCODE SECTION */
+            <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-500">
+              {/* Image upload for encoding */}
+              <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
+                <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                  📸 Select Image
+                </h3>
+                <div
+                  onClick={() => encodeFileInputRef.current?.click()}
+                  className="border-2 border-dashed border-purple-400/50 rounded-xl p-8 text-center cursor-pointer hover:border-purple-400 hover:bg-purple-500/5 transition-all duration-300"
+                >
+                  {encodeImage ? (
+                    <div className="space-y-4">
+                      <img
+                        src={encodeImage}
+                        alt="Image to encode"
+                        className="max-w-full max-h-48 mx-auto rounded-lg shadow-2xl"
+                      />
+                      <p className="text-sm text-slate-300">
+                        Click to change image
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="text-4xl">📁</div>
+                      <div>
+                        <p className="text-lg font-medium">
+                          Choose image to hide message in
+                        </p>
+                        <p className="text-sm text-slate-400">
+                          Click to browse files
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <input
+                  ref={encodeFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleEncodeImageUpload}
+                  className="hidden"
+                />
               </div>
-            </div>
 
-            {/* Action buttons */}
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
-              <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                ⚡ Actions
-              </h3>
-              <div className="grid grid-cols-1 gap-4">
+              {/* Message input */}
+              <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
+                <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                  ✍️ Secret Message
+                </h3>
+                <textarea
+                  placeholder="Enter your secret message here..."
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  className="w-full h-32 p-4 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent resize-none transition-all duration-300"
+                />
+                <div className="mt-2 text-sm text-slate-400">
+                  {message.length} characters
+                </div>
+              </div>
+
+              {/* Password input for encoding */}
+              <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
+                <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                  🔑 Set Password
+                </h3>
+                <input
+                  type="password"
+                  placeholder="Create a strong password..."
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full p-4 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all duration-300"
+                />
+                <div className="mt-2 text-sm text-slate-400">
+                  Remember this password - you'll need it to reveal the message
+                </div>
+              </div>
+
+              {/* Encode button */}
+              <div className="flex gap-4">
                 <button
                   onClick={encodeMessage}
                   disabled={isProcessing}
-                  className="group relative px-6 py-4 bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl font-semibold text-white shadow-lg hover:shadow-purple-500/25 hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  className="flex-1 px-6 py-4 bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl font-semibold text-white shadow-lg hover:shadow-purple-500/25 hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
                   <span className="flex items-center justify-center gap-2">
                     {isProcessing ? (
                       <>
                         <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                        Processing...
+                        Hiding Message...
                       </>
                     ) : (
-                      <>🔒 Encode Message</>
-                    )}
-                  </span>
-                </button>
-
-                <button
-                  onClick={decodeMessage}
-                  disabled={isProcessing}
-                  className="group relative px-6 py-4 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl font-semibold text-white shadow-lg hover:shadow-blue-500/25 hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    {isProcessing ? (
-                      <>
-                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                        Processing...
-                      </>
-                    ) : (
-                      <>🔓 Decode Message</>
+                      <>🔒 Hide Message in Image</>
                     )}
                   </span>
                 </button>
 
                 <button
                   onClick={downloadImage}
-                  disabled={!image}
-                  className="group relative px-6 py-4 bg-gradient-to-r from-green-500 to-emerald-500 rounded-xl font-semibold text-white shadow-lg hover:shadow-green-500/25 hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  disabled={!encodeImage}
+                  className="px-6 py-4 bg-gradient-to-r from-green-500 to-emerald-500 rounded-xl font-semibold text-white shadow-lg hover:shadow-green-500/25 hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
-                  <span className="flex items-center justify-center gap-2">
-                    📥 Download Image
-                  </span>
+                  📥 Download
                 </button>
               </div>
-            </div>
 
-            {/* Decoded message display */}
-            {decodedMessage && (
-              <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6 animate-in slide-in-from-bottom-4 duration-500">
-                <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                  🔍 Decoded Message
-                </h3>
-                <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-400/20 rounded-xl p-4">
-                  <p className="text-green-100 font-mono break-words">
-                    {decodedMessage}
-                  </p>
+              {/* Encode instructions */}
+              <div className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-400/20 rounded-xl p-4">
+                <h4 className="font-semibold mb-2 text-purple-200">
+                  How to hide a message:
+                </h4>
+                <div className="space-y-1 text-sm text-purple-100">
+                  <p>1. Upload an image (PNG, JPG, etc.)</p>
+                  <p>2. Type your secret message</p>
+                  <p>3. Set a strong password</p>
+                  <p>4. Click "Hide Message" and download the result</p>
                 </div>
               </div>
-            )}
+            </div>
+          ) : (
+            /* DECODE SECTION */
+            <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-500">
+              {/* Image upload for decoding */}
+              <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
+                <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                  � SeDlect Encoded Image
+                </h3>
+                <div
+                  onClick={() => decodeFileInputRef.current?.click()}
+                  className="border-2 border-dashed border-blue-400/50 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-500/5 transition-all duration-300"
+                >
+                  {decodeImage ? (
+                    <div className="space-y-4">
+                      <img
+                        src={decodeImage}
+                        alt="Image to decode"
+                        className="max-w-full max-h-48 mx-auto rounded-lg shadow-2xl"
+                      />
+                      <p className="text-sm text-slate-300">
+                        Click to change image
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="text-4xl">🔍</div>
+                      <div>
+                        <p className="text-lg font-medium">
+                          Choose image with hidden message
+                        </p>
+                        <p className="text-sm text-slate-400">
+                          Click to browse files
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <input
+                  ref={decodeFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleDecodeImageUpload}
+                  className="hidden"
+                />
+              </div>
 
-            {/* Info panel */}
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
-              <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                💡 How it works
-              </h3>
-              <div className="space-y-3 text-sm text-slate-300">
-                <p>• Upload an image and enter your secret message</p>
-                <p>• Set a strong password to encrypt your message</p>
-                <p>
-                  • Click "Encode" to hide the encrypted message in the image
-                </p>
-                <p>• Download the encoded image - it looks identical!</p>
-                <p>• To decode: upload the image, enter the correct password</p>
-                <p>• Without the password, the message remains secure! 🔒</p>
+              {/* Password input for decoding */}
+              <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6">
+                <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                  🔑 Enter Password
+                </h3>
+                <input
+                  type="password"
+                  placeholder="Enter the password used to hide the message..."
+                  value={decodePassword}
+                  onChange={(e) => setDecodePassword(e.target.value)}
+                  className="w-full p-4 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all duration-300"
+                />
+                <div className="mt-2 text-sm text-slate-400">
+                  This must match the password used when hiding the message
+                </div>
+              </div>
+
+              {/* Decode button */}
+              <button
+                onClick={decodeMessage}
+                disabled={isProcessing}
+                className="w-full px-6 py-4 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl font-semibold text-white shadow-lg hover:shadow-blue-500/25 hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+              >
+                <span className="flex items-center justify-center gap-2">
+                  {isProcessing ? (
+                    <>
+                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                      Revealing Message...
+                    </>
+                  ) : (
+                    <>🔓 Reveal Hidden Message</>
+                  )}
+                </span>
+              </button>
+
+              {/* Decoded message display */}
+              {decodedMessage && (
+                <div className="bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 p-6 animate-in slide-in-from-bottom-4 duration-500">
+                  <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                    🎉 Hidden Message Revealed
+                  </h3>
+                  <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-400/20 rounded-xl p-4">
+                    <p className="text-green-100 font-mono break-words text-lg">
+                      {decodedMessage}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Decode instructions */}
+              <div className="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-400/20 rounded-xl p-4">
+                <h4 className="font-semibold mb-2 text-blue-200">
+                  How to reveal a message:
+                </h4>
+                <div className="space-y-1 text-sm text-blue-100">
+                  <p>1. Upload an image that contains a hidden message</p>
+                  <p>2. Enter the correct password</p>
+                  <p>3. Click "Reveal Hidden Message"</p>
+                  <p>4. The secret message will appear below</p>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
