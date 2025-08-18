@@ -94,15 +94,26 @@ export default function App() {
       // Encrypt the message with the password
       const encryptedMessage = encryptMessage(message, password);
 
-      // Convert encrypted message to binary
-      const binaryMessage =
-        encryptedMessage
-          .split("")
-          .map((char) => char.charCodeAt(0).toString(2).padStart(8, "0"))
-          .join("") + "00000000"; // Null terminator
+      // Store message length as first 32 bits (4 bytes) for better decoding
+      const messageLength = encryptedMessage.length;
+      const lengthBinary = messageLength.toString(2).padStart(32, "0");
 
-      if (binaryMessage.length > data.length) {
-        showNotification("Message is too long for this image!", "error");
+      // Convert encrypted message to binary
+      const messageBinary = encryptedMessage
+        .split("")
+        .map((char) => char.charCodeAt(0).toString(2).padStart(8, "0"))
+        .join("");
+
+      // Combine length + message + null terminator for extra safety
+      const binaryMessage = lengthBinary + messageBinary + "00000000";
+
+      // Check if image has enough capacity (each pixel can store 1 bit in R channel)
+      const maxCapacity = Math.floor(data.length / 4); // Total pixels
+      if (binaryMessage.length > maxCapacity) {
+        showNotification(
+          `Message too long! Image can store ${Math.floor(maxCapacity / 8)} characters, but message is ${encryptedMessage.length} characters.`,
+          "error"
+        );
         setIsProcessing(false);
         return;
       }
@@ -154,17 +165,50 @@ export default function App() {
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const data = imgData.data;
 
+      // Extract binary data from LSB of R channel
       let binaryMessage = "";
-      for (let i = 0; i < data.length / 4; i++) {
+      const totalPixels = Math.floor(data.length / 4);
+      
+      // First, extract enough bits to read the message length (32 bits)
+      for (let i = 0; i < Math.min(32, totalPixels); i++) {
         binaryMessage += (data[i * 4] & 1).toString();
       }
 
-      // Convert binary to text until null terminator
+      // Get message length from first 32 bits
+      const messageLength = parseInt(binaryMessage.substring(0, 32), 2);
+      
+      // Validate message length
+      if (messageLength <= 0 || messageLength > 10000) {
+        showNotification("No valid hidden message found in this image.", "warning");
+        setIsProcessing(false);
+        return;
+      }
+
+      // Calculate total bits needed: 32 (length) + messageLength*8 (message) + 8 (null terminator)
+      const totalBitsNeeded = 32 + (messageLength * 8) + 8;
+      
+      if (totalBitsNeeded > totalPixels) {
+        showNotification("Image data appears corrupted or incomplete.", "error");
+        setIsProcessing(false);
+        return;
+      }
+
+      // Extract the complete binary message
+      binaryMessage = "";
+      for (let i = 0; i < totalBitsNeeded; i++) {
+        binaryMessage += (data[i * 4] & 1).toString();
+      }
+
+      // Skip the length header (first 32 bits) and extract message
+      const messageBinary = binaryMessage.substring(32, 32 + (messageLength * 8));
+      
+      // Convert binary to characters
       let chars = [];
-      for (let i = 0; i < binaryMessage.length; i += 8) {
-        const byte = binaryMessage.substring(i, i + 8);
-        if (byte === "00000000") break;
-        chars.push(String.fromCharCode(parseInt(byte, 2)));
+      for (let i = 0; i < messageBinary.length; i += 8) {
+        const byte = messageBinary.substring(i, i + 8);
+        if (byte.length === 8) {
+          chars.push(String.fromCharCode(parseInt(byte, 2)));
+        }
       }
 
       const encryptedMessage = chars.join("");
